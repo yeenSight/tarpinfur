@@ -1,10 +1,78 @@
-version: '3.8'
-
 services:
   app:
+    image: ${SITE_IMAGE:-ghcr.io/yeensight/tarpinfur:latest}
     build: .
-    ports:
-      - "3000:3000"
     container_name: tarpinfur-app
+    restart: unless-stopped
     environment:
-      - NODE_ENV=production
+      NODE_ENV: production
+
+  gateway:
+    build: ./nginx
+    image: ${GATEWAY_IMAGE:-ghcr.io/yeensight/tarpinfur-gateway:latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      STRAPI_JETON: ${STRAPI_JETON:-}
+      NGINX_ENVSUBST_FILTER: ^STRAPI_JETON$
+
+  strapi:
+    build: ./strapi
+    image: ${STRAPI_IMAGE:-ghcr.io/yeensight/tarpinfur-strapi:latest}
+    container_name: tarpinfur-strapi
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1337:1337"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 1337
+      DATABASE_HOST: database
+      DATABASE_PORT: 5432
+      DATABASE_NAME: ${DATABASE_NAME:?Set DATABASE_NAME in .env}
+      DATABASE_USERNAME: ${DATABASE_USERNAME:?Set DATABASE_USERNAME in .env}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      APP_KEYS: ${APP_KEYS:?Set APP_KEYS in .env}
+      API_TOKEN_SALT: ${API_TOKEN_SALT:?Set API_TOKEN_SALT in .env}
+      ADMIN_JWT_SECRET: ${ADMIN_JWT_SECRET:?Set ADMIN_JWT_SECRET in .env}
+      TRANSFER_TOKEN_SALT: ${TRANSFER_TOKEN_SALT:?Set TRANSFER_TOKEN_SALT in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
+    volumes:
+      - strapi-uploads:/opt/app/public/uploads
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - default
+      - backend
+
+  database:
+    image: postgres:19-alpine
+    container_name: tarpinfur-database
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:?Set DATABASE_NAME in .env}
+      POSTGRES_USER: ${DATABASE_USERNAME:?Set DATABASE_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+    volumes:
+      - postgres-data-19:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - default
+      - backend
+
+volumes:
+  postgres-data-19:
+  strapi-uploads:
+
+networks:
+  backend:
+    internal: true

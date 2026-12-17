@@ -184,6 +184,10 @@
 }
 
 /* Planning (cards similar to events but horizontal, smaller) */
+.event-description {
+  white-space: pre-wrap;
+}
+
 .planning-list {
   display: flex;
   flex-direction: column;

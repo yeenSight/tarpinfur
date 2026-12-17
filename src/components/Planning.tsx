@@ -1,48 +1,50 @@
-import React from 'react';
-import eventsData from '../resources/data/event.json';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fetchEvents, formatEventDate } from '../resources/events';
+import type { EventItem } from '../resources/events';
 
-type EventItem = {
-  id?: string;
-  title: string;
-  description: string;
-  date: string;
-  time?: string;
-  resume?: string;
-};
+export default function Planning() {
+  const [events, setEvents] = useState<EventItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-const Planning: React.FC = () => {
-  const events: EventItem[] = (eventsData as any).events || [];
-  const sorted = events
-    .slice()
-    .sort((a, b) => {
-      const da = new Date(`${a.date}T${a.time ?? '00:00'}`);
-      const db = new Date(`${b.date}T${b.time ?? '00:00'}`);
-      return da.getTime() - db.getTime();
-    });
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchEvents(controller.signal)
+      .then(setEvents)
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(reason instanceof Error ? reason.message : 'Erreur de chargement des événements');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   return (
     <main className="events">
       <div className="content-wrapper">
         <div className="planning-list">
-          {sorted.map((e, i) => {
-            const d = new Date(`${e.date}T${e.time ?? '00:00'}`);
-            const dateStr = d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
-            const timeStr = e.time ? e.time : '';
-            const id = e.id ?? `ev-${i}`;
-
+          {loading && <p>Chargement des événements…</p>}
+          {error && <p role="alert">Impossible de charger les événements : {error}</p>}
+          {!loading && !error && events.length === 0 && <p>Aucun événement publié pour le moment.</p>}
+          {!loading && !error && events.map((event) => {
+            const date = formatEventDate(event.Date);
             return (
-              <Link key={id} to={`/planning/${encodeURIComponent(id)}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+              <Link key={event.documentId} to={`/planning/${encodeURIComponent(event.documentId)}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                 <article className="plan-card">
                   <div className="plan-content">
-                    <h3>{e.title}</h3>
-                    {e.resume && <div className="plan-text" dangerouslySetInnerHTML={{ __html: e.resume }} />}
+                    <h3>{event.Titre || 'Événement sans titre'}</h3>
+                    {event.Description && <div className="plan-text">{event.Description}</div>}
                   </div>
-
-                  <div className="date-badge">
-                    <div className="date-line">{dateStr}</div>
-                    {timeStr && <div className="time-line">{timeStr}</div>}
-                  </div>
+                  {date && (
+                    <div className="date-badge">
+                      <div className="date-line">{date.date}</div>
+                      <div className="time-line">{date.time}</div>
+                    </div>
+                  )}
                 </article>
               </Link>
             );
@@ -51,6 +53,4 @@ const Planning: React.FC = () => {
       </div>
     </main>
   );
-};
-
-export default Planning;
+}
