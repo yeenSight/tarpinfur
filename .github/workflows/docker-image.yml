@@ -24,10 +24,11 @@ jobs:
         run: |
           docker build -t $REPO:latest .
           docker build -t $REPO-gateway:latest ./nginx
-          docker build -t $REPO-strapi:latest ./strapi
           docker push $REPO:latest
           docker push $REPO-gateway:latest
-          docker push $REPO-strapi:latest
+
+      - name: Archive Strapi sources
+        run: git archive --format=tar.gz -o strapi-source.tar.gz HEAD strapi
 
       - name: Upload compose and deploy script
         uses: appleboy/scp-action@v0.1.7
@@ -36,7 +37,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.VPS_PORT }}
-          source: docker-compose.yml,deploy/deploy-tarpinfur.sh
+          source: docker-compose.yml,deploy/deploy-tarpinfur.sh,strapi-source.tar.gz
           target: /opt/tarpinfur
           overwrite: true
 

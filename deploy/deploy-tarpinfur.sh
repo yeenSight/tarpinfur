@@ -13,7 +13,18 @@ if docker ps -a --format '{{.Names}}' | grep -qx tarpinfur-web; then
   docker rm -f tarpinfur-web
 fi
 
-docker compose pull
+if [ ! -f strapi-source.tar.gz ]; then
+  echo "/opt/tarpinfur/strapi-source.tar.gz est absent : livrer les sources Strapi avant le déploiement." >&2
+  exit 1
+fi
+
+strapi_build_dir=$(mktemp -d /tmp/tarpinfur-strapi.XXXXXXXX)
+trap 'rm -rf -- "$strapi_build_dir"' EXIT
+tar -xzf strapi-source.tar.gz -C "$strapi_build_dir"
+export STRAPI_BUILD_CONTEXT="$strapi_build_dir/strapi"
+
+docker compose pull app gateway database
+docker compose build strapi
 
 # Pas de jeton : premier démarrage, seuls Strapi et la base sont lancés.
 if ! grep -Eq '^STRAPI_JETON=.+' .env; then
