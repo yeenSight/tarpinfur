@@ -18,7 +18,7 @@ services:
       NGINX_ENVSUBST_FILTER: ^STRAPI_JETON$
 
   strapi:
-    build: ./strapi
+    build: ${STRAPI_BUILD_CONTEXT:-./strapi}
     image: ${STRAPI_IMAGE:-ghcr.io/yeensight/tarpinfur-strapi:latest}
     container_name: tarpinfur-strapi
     restart: unless-stopped
