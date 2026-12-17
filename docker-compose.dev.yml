@@ -1,0 +1,35 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    environment:
+      NODE_ENV: development
+      STRAPI_PROXY_TARGET: http://strapi:1337
+      STRAPI_JETON: ${STRAPI_JETON:?Set STRAPI_JETON in .env}
+    command: npm run dev -- --host 0.0.0.0
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/app
+      - app-node-modules:/app/node_modules
+
+  gateway:
+    profiles:
+      - production
+
+  strapi:
+    build:
+      context: ./strapi
+      dockerfile: Dockerfile.dev
+    environment:
+      NODE_ENV: development
+    command: npm run develop
+    volumes:
+      - ./strapi:/opt/app
+      - strapi-node-modules:/opt/app/node_modules
+      - strapi-uploads:/opt/app/public/uploads
+
+volumes:
+  app-node-modules:
+  strapi-node-modules:

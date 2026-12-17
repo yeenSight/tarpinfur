@@ -7,3 +7,5 @@ README.md
 .env
 .DS_Store
 .idea
+strapi
+.env.*

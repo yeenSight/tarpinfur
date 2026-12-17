@@ -15,15 +15,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:latest" >> $GITHUB_ENV
+      - run: echo "REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> $GITHUB_ENV
 
       - name: Login GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Build & Push
         run: |
-          docker build -t $IMAGE .
-          docker push $IMAGE
+          docker build -t $REPO:latest .
+          docker build -t $REPO-gateway:latest ./nginx
+          docker build -t $REPO-strapi:latest ./strapi
+          docker push $REPO:latest
+          docker push $REPO-gateway:latest
+          docker push $REPO-strapi:latest
+
+      - name: Upload compose and deploy script
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT }}
+          source: docker-compose.yml,deploy/deploy-tarpinfur.sh
+          target: /opt/tarpinfur
+          overwrite: true
 
       - name: Deploy VPS
         uses: appleboy/ssh-action@v1.0.3
@@ -32,4 +47,4 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.VPS_PORT }}
-          script: /usr/local/bin/deploy-tarpinfur.sh
+          script: bash /opt/tarpinfur/deploy/deploy-tarpinfur.sh

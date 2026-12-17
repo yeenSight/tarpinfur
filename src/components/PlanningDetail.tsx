@@ -1,148 +1,77 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import eventsData from '../resources/data/event.json';
+import { fetchEvent, formatEventDate } from '../resources/events';
+import type { EventItem } from '../resources/events';
 
-type EventItem = {
-  id?: string;
-  title: string;
-  description: string;
-  date: string;
-  time?: string;
-  resume?: string;
-  image?: string;
-};
-
-type AssetModule = string | { default?: string; url?: string } | Record<string, unknown>;
-
-type EventDateInfo = {
-  dateLabel: string;
-  timeLabel: string;
-};
-
-const DEFAULT_TIME = '00:00';
-const IMAGE_MODULES = import.meta.glob('../assets/**', { eager: true }) as Record<string, AssetModule>;
-
-const getEvents = (): EventItem[] => {
-  const payload = eventsData as { events?: EventItem[] };
-  return Array.isArray(payload.events) ? payload.events : [];
-};
-
-const resolveAssetValue = (value: AssetModule | undefined): string | undefined => {
-  if (!value) {
-    return undefined;
+function registrationUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+  } catch {
+    return null;
   }
-
-  if (typeof value === 'string') {
-    return value;
-  }
-
-  if (typeof value.default === 'string') {
-    return value.default;
-  }
-
-  if (typeof value.url === 'string') {
-    return value.url;
-  }
-
-  for (const candidate of Object.values(value)) {
-    if (typeof candidate === 'string') {
-      return candidate;
-    }
-  }
-
-  return undefined;
-};
-
-const findImageUrl = (imageName?: string): string | undefined => {
-  if (!imageName) {
-    return undefined;
-  }
-
-  if (imageName.startsWith('http') || imageName.startsWith('/')) {
-    return imageName;
-  }
-
-  const candidates = [imageName, imageName.split('/').pop() ?? imageName];
-
-  const matchingAsset = Object.entries(IMAGE_MODULES).find(([path]) => {
-    const normalizedPath = path.toLowerCase();
-    return candidates.some((candidate) => {
-      const normalizedCandidate = candidate.toLowerCase();
-      return normalizedPath.endsWith(`/${normalizedCandidate}`) || normalizedPath.endsWith(normalizedCandidate);
-    });
-  });
-
-  if (!matchingAsset) {
-    return `/src/assets/${imageName}`;
-  }
-
-  return resolveAssetValue(matchingAsset[1]);
-};
-
-const formatEventDate = (date: string, time?: string): EventDateInfo => {
-  const safeTime = time ?? DEFAULT_TIME;
-  const parsedDate = new Date(`${date}T${safeTime}`);
-
-  return {
-    dateLabel: Number.isNaN(parsedDate.getTime())
-      ? date
-      : parsedDate.toLocaleDateString(undefined, {
-          day: '2-digit',
-          month: 'long',
-          year: 'numeric',
-        }),
-    timeLabel: time ?? '',
-  };
-};
-
-function EventNotFound() {
-  return (
-    <main className="events">
-      <div className="content-wrapper">
-        <div className="text-block">
-          <div className="text-block-content">
-            <div className="text-content">
-              <h2>Événement introuvable</h2>
-              <p>La page que vous cherchez n'existe pas.</p>
-              <p>
-                <Link to="/planning" className="button-link">
-                  Retour au planning
-                </Link>
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
-  );
 }
 
 export default function PlanningDetail() {
   const { id } = useParams();
-  const event = getEvents().find((entry) => entry.id === id);
+  const [event, setEvent] = useState<EventItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  if (!event) {
-    return <EventNotFound />;
-  }
+  useEffect(() => {
+    const controller = new AbortController();
+    setEvent(null);
+    setError(null);
+    setLoading(true);
+    if (!id) {
+      setLoading(false);
+      return () => controller.abort();
+    }
+    fetchEvent(id, controller.signal)
+      .then(setEvent)
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(reason instanceof Error ? reason.message : "Erreur de chargement de l'événement");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [id]);
 
-  const { dateLabel, timeLabel } = formatEventDate(event.date, event.time);
-  const imageSrc = findImageUrl(event.image);
+  const date = formatEventDate(event?.Date ?? null);
+  const inscription = registrationUrl(event?.Inscription ?? null);
 
   return (
     <main className="events">
       <div className="content-wrapper">
         <div className="text-block">
           <div className="text-block-content">
-            <div>{imageSrc && <img src={imageSrc} alt={event.title} className="mascotte" />}</div>
-
+            {event?.Image && (
+              <div><img src={event.Image.url} alt={event.Image.alternativeText || event.Titre || 'Événement'} className="mascotte" /></div>
+            )}
             <div className="text-content">
-              <h2>{`${dateLabel}${timeLabel ? ` • ${timeLabel}` : ''} - ${event.title}`}</h2>
-              {event.resume && <h4>{event.resume}</h4>}
-              <div dangerouslySetInnerHTML={{ __html: event.description }} />
-              <p>
-                <Link to="/planning" className="button-link">
-                  Retour au planning
-                </Link>
-              </p>
+              {loading && <p>Chargement de l'événement…</p>}
+              {error && <p role="alert">Impossible de charger l'événement : {error}</p>}
+              {!loading && !error && !event && <h2>Événement introuvable</h2>}
+              {!loading && !error && event && (
+                <>
+                  <h2>{date ? `${date.date} • ${date.time} - ` : ''}{event.Titre || 'Événement sans titre'}</h2>
+                  <a href={event.Lieu ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.Lieu)}` : undefined} target="_blank" rel="noopener noreferrer">{event.Lieu && <p><strong>Lieu :</strong> {event.Lieu}</p>}</a>
+                  {event.Description && <p className="event-description">{event.Description}</p>}
+                  {event.Inscription && (
+                    <p>
+                      <strong>Inscription :</strong>{' '}
+                      {inscription
+                        ? <a href={inscription} target="_blank" rel="noopener noreferrer">S'inscrire</a>
+                        : event.Inscription}
+                    </p>
+                  )}
+                </>
+              )}
+              <p><Link to="/planning" className="button-link">Retour au planning</Link></p>
             </div>
           </div>
         </div>

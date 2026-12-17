@@ -1,0 +1,28 @@
+map $request_method $event_authorization {
+    default $http_authorization;
+    GET "Bearer ${STRAPI_JETON}";
+}
+
+server {
+    listen 3000;
+    server_name _;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $site_upstream app:3000;
+    set $strapi_upstream strapi:1337;
+
+    location ~ ^/api/events(/[^/]+)?$ {
+        proxy_set_header Authorization $event_authorization;
+        proxy_set_header Host $strapi_upstream;
+        proxy_pass http://$strapi_upstream;
+    }
+
+    location ~ ^/(api|uploads)(/|$) {
+        proxy_set_header Host $strapi_upstream;
+        proxy_pass http://$strapi_upstream;
+    }
+
+    location / {
+        proxy_set_header Host $site_upstream;
+        proxy_pass http://$site_upstream;
+    }
+}
