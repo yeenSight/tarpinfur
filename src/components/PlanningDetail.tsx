@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import DOMPurify from 'dompurify';
 import { fetchEvent, formatEventDate } from '../resources/events';
 import type { EventItem } from '../resources/events';
 
@@ -60,7 +61,12 @@ export default function PlanningDetail() {
                 <>
                   <h2>{date ? `${date.date} • ${date.time} - ` : ''}{event.Titre || 'Événement sans titre'}</h2>
                   <a href={event.Lieu ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.Lieu)}` : undefined} target="_blank" rel="noopener noreferrer">{event.Lieu && <p><strong>Lieu :</strong> {event.Lieu}</p>}</a>
-                  {event.Description && <p className="event-description">{event.Description}</p>}
+                  {event.Description && (
+                    <div
+                      className="event-description"
+                      dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(event.Description, { USE_PROFILES: { html: true } }) }}
+                    />
+                  )}
                   {event.Inscription && (
                     <p>
                       <strong>Inscription :</strong>{' '}
