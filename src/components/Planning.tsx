@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import DOMPurify from 'dompurify';
 import { fetchEvents, formatEventDate } from '../resources/events';
 import type { EventItem } from '../resources/events';
 
@@ -37,7 +38,12 @@ export default function Planning() {
                 <article className="plan-card">
                   <div className="plan-content">
                     <h3>{event.Titre || 'Événement sans titre'}</h3>
-                    {event.Description && <div className="plan-text">{event.Description}</div>}
+                    {event.Description && (
+                      <div
+                        className="plan-text"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(event.Description, { USE_PROFILES: { html: true } }) }}
+                      />
+                    )}
                   </div>
                   {date && (
                     <div className="date-badge">
