@@ -1,6 +1,7 @@
 export type EventItem = {
   documentId: string;
   Titre: string | null;
+  Resume: string | null;
   Description: string | null;
   Date: string | null;
   Lieu: string | null;

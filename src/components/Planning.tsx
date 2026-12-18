@@ -38,10 +38,10 @@ export default function Planning() {
                 <article className="plan-card">
                   <div className="plan-content">
                     <h3>{event.Titre || 'Événement sans titre'}</h3>
-                    {event.Description && (
+                    {event.Resume && (
                       <div
                         className="plan-text"
-                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(event.Description, { USE_PROFILES: { html: true } }) }}
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(event.Resume, { USE_PROFILES: { html: true } }) }}
                       />
                     )}
                   </div>
