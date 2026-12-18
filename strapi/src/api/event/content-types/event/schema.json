@@ -24,6 +24,9 @@
         "audios"
       ]
     },
+    "Resume": {
+      "type": "text"
+    },
     "Description": {
       "type": "text"
     },
